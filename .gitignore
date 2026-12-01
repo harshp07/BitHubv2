@@ -16,3 +16,14 @@ data/processed/*
 !data/processed/master_timetable.csv
 !data/processed/validation_warnings.csv
 !data/processed/merge_report.txt
+BitHuB Jaipur
+
+# Environment & secret files
+.env
+.env.local
+.env.*.local
+*.env
+!.env.example
+
+# Generated runtime config containing env variables
+bit-mesra/env-config.js

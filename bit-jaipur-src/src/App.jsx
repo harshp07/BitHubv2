@@ -8,64 +8,20 @@
  */
 
 import { useState, useCallback, useRef, useEffect, lazy, Suspense } from 'react';
+
 const SubjectSelector = lazy(() => import('./components/SubjectSelector'));
 const JaipurDashboard = lazy(() => import('./components/JaipurDashboard'));
 const LabDashboard = lazy(() => import('./components/LabDashboard'));
 import confetti from 'canvas-confetti';
 
-
 function App() {
-  const [view, setView] = useState('subject-selector'); // 'landing', 'subject-selector', 'subject-dashboard'
-  const [theme, setTheme] = useState('light'); // 'light', 'dark'
+  const [view, setView] = useState('subject-selector'); // Land directly on subject-selector for Jaipur campus
+  // ?theme=dark keeps the theme when coming back from the DSD lab simulator
+  const [theme, setTheme] = useState(() => (new URLSearchParams(window.location.search).get('theme') === 'dark' ? 'dark' : 'light')); // 'light', 'dark'
   const [selectedSubjectCode, setSelectedSubjectCode] = useState(null);
   
   const [isMobileMode, setIsMobileMode] = useState(false);
-  const [toastVisible, setToastVisible] = useState(false);
-  const [toastMessage, setToastMessage] = useState('');
-  const timerRef = useRef(null);
   const wobbleTimeoutRef = useRef(null);
-
-  /* Synchronize html theme attribute with React state */
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
-
-  /* Synchronize force-mobile-mode class with React state */
-  useEffect(() => {
-    if (isMobileMode) {
-      document.body.classList.add('force-mobile-mode');
-    } else {
-      document.body.classList.remove('force-mobile-mode');
-    }
-  }, [isMobileMode]);
-
-  const toggleMobileMode = useCallback(() => {
-    setIsMobileMode(prev => !prev);
-  }, []);
-
-  /* Toggle Light / Dark Mode globally */
-  const toggleTheme = useCallback(() => {
-    setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
-  }, []);
-
-  /* Show a toast notification when a disabled campus is clicked */
-  const handleDisabledClick = useCallback((campusName) => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-
-    setToastMessage(`${campusName} campus is coming soon!`);
-    setToastVisible(true);
-
-    timerRef.current = setTimeout(() => {
-      setToastVisible(false);
-    }, 2500);
-  }, []);
-
-  /* Cleanup timer on unmount */
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, []);
 
   /* Easter egg: listen for '67' to trigger confetti and wobbly page tilt */
   useEffect(() => {
@@ -184,12 +140,34 @@ function App() {
     };
   }, []);
 
+  /* Synchronize html theme attribute with React state */
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  /* Synchronize force-mobile-mode class with React state */
+  useEffect(() => {
+    if (isMobileMode) {
+      document.body.classList.add('force-mobile-mode');
+    } else {
+      document.body.classList.remove('force-mobile-mode');
+    }
+  }, [isMobileMode]);
+
+  const toggleMobileMode = useCallback(() => {
+    setIsMobileMode(prev => !prev);
+  }, []);
+
+  /* Toggle Light / Dark Mode globally */
+  const toggleTheme = useCallback(() => {
+    setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
+  }, []);
+
   // PAGE VIEW ROUTER
   const renderContent = () => {
-    let content;
     if (view === 'subject-dashboard' && selectedSubjectCode) {
       if (selectedSubjectCode.startsWith('LAB-')) {
-        content = (
+        return (
           <Suspense fallback={<div className="practice-loader-container"><div className="practice-spinner"></div></div>}>
             <LabDashboard 
               subjectCode={selectedSubjectCode}
@@ -200,7 +178,7 @@ function App() {
           </Suspense>
         );
       } else {
-        content = (
+        return (
           <Suspense fallback={<div className="practice-loader-container"><div className="practice-spinner"></div></div>}>
             <JaipurDashboard 
               subjectCode={selectedSubjectCode}
@@ -211,26 +189,21 @@ function App() {
           </Suspense>
         );
       }
-    } else {
-      content = (
-        <Suspense fallback={<div className="practice-loader-container"><div className="practice-spinner"></div></div>}>
-          <SubjectSelector
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            onSelectSubject={(code) => {
-              setSelectedSubjectCode(code);
-              setView('subject-dashboard');
-            }}
-            onBackToLanding={() => window.location.href = '../index.html'}
-          />
-        </Suspense>
-      );
     }
 
+    // Default to subject-selector
     return (
-      <>
-        {content}
-      </>
+      <Suspense fallback={<div className="practice-loader-container"><div className="practice-spinner"></div></div>}>
+        <SubjectSelector
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onSelectSubject={(code) => {
+            setSelectedSubjectCode(code);
+            setView('subject-dashboard');
+          }}
+          onBackToLanding={() => { window.location.href = '../index.html'; }}
+        />
+      </Suspense>
     );
   };
 

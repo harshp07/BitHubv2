@@ -21,6 +21,7 @@
     gtag('js', new Date());
     gtag('config', 'G-FTVZQ3QK4Z');
   </script>
+  <script src="env-config.js"></script>
 </head>
 <body>
 
@@ -342,6 +343,32 @@
       } catch(err) { e.preventDefault(); return; }
     });
 
+    // App Script Integration Configuration (loaded from env-config.js)
+    const ENV = window.__BITHUB_ENV__ || {};
+    const APPS_SCRIPT_PAUSED = Boolean(ENV.APPS_SCRIPT_PAUSED);
+    const scriptUrl = ENV.APPS_SCRIPT_FEEDBACK_URL || null;
+
+    const FEEDBACK_FALLBACK_MSG = "Feedback submissions are temporarily paused for scheduled maintenance and security updates. Please check back later.";
+
+    function showFeedbackFallback() {
+      const resp = document.getElementById("responseMessage");
+      if (resp) {
+        resp.innerText = FEEDBACK_FALLBACK_MSG;
+        resp.style.display = 'block';
+        resp.style.color = '#f59e0b';
+        resp.style.borderColor = 'rgba(245, 158, 11, 0.3)';
+        resp.style.background = 'rgba(245, 158, 11, 0.08)';
+        resp.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      const submitBtn = document.getElementById('submitBtn');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = 'Service Temporarily Paused';
+        submitBtn.style.opacity = '0.6';
+        submitBtn.style.cursor = 'not-allowed';
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       const saved = sessionStorage.getItem('feedbackMessage');
       if (saved) {
@@ -350,11 +377,20 @@
         sessionStorage.removeItem('feedbackMessage');
       }
       updateMessage();
+
+      if (APPS_SCRIPT_PAUSED || !scriptUrl) {
+        showFeedbackFallback();
+      }
     });
 
     const form = document.getElementById("feedbackForm");
     form.addEventListener("submit", function(e) {
       e.preventDefault();
+
+      if (APPS_SCRIPT_PAUSED || !scriptUrl) {
+        showFeedbackFallback();
+        return;
+      }
       
       const resp = document.getElementById("responseMessage");
       if (resp) {
@@ -420,24 +456,22 @@
       rollInput.value = prefixVal + originalRollVal + '/26';
 
       const formData = new FormData(form);
-      const scriptUrl = "https://script.google.com/macros/s/AKfycbzjJr-y91dwvaMEs5iQlUL7Cl-h0A-amLfQz02d5ulrLjiGu4MQ0QVZ92yDcn9xweLWLg/exec";
+      const params = new URLSearchParams(formData);
 
       // Show submitting state
       const submitBtn = document.getElementById('submitBtn');
       submitBtn.disabled = true;
       submitBtn.innerHTML = 'Sending...';
 
-      fetch(scriptUrl, { method: 'POST', body: formData })
+      fetch(scriptUrl, { method: 'POST', body: params, mode: 'no-cors' })
         .then(() => {
           sessionStorage.setItem('feedbackMessage', 'Thank you for your feedback. Your message has been sent.');
           form.reset();
           window.location.reload();
         })
         .catch(() => {
-          // fallback if error, but reload anyway or show success
-          sessionStorage.setItem('feedbackMessage', 'Thank you for your feedback. Your message has been sent.');
-          form.reset();
-          window.location.reload();
+          rollInput.value = originalRollVal;
+          showFeedbackFallback();
         });
     });
 
